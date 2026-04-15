@@ -80,6 +80,7 @@ export interface DailyChange {
   county: string | null;
   nace_v2_code: number | null;
   nace_description: string | null;
+  company_reg_date: string | null;  // ISO date "YYYY-MM-DD", carried from companies record
 }
 
 export type ChangeType = 'new_company' | 'status_changed' | 'dissolved' | 'name_changed';
@@ -254,6 +255,25 @@ node -e "const {migrate} = require('./dist/db'); migrate(); migrate(); console.l
 - `fixtures/cro-new-today.json` must contain exactly 5 records, all with `company_reg_date` containing `"2026-04-14"`
   - Note: record 1 (company_num 679214, LINALA MANAGEMENT LIMITED) is the canonical test company — incorporated 2026-04-14, Portlaoise, NACE 7022 Management consulting
 - `fixtures/nace-codes.json` must have `"7022"` → `"Business and other management consultancy activities"`
+
+**AC-1.5b: Fixture shape enforcement**
+Test (in `tests/ingest.test.ts` or a dedicated `tests/fixtures.test.ts`):
+```typescript
+import croSample from '../fixtures/cro-sample.json';
+import croNewToday from '../fixtures/cro-new-today.json';
+const REQUIRED_FIELDS: (keyof CRORecord)[] = [
+  'company_num', 'company_name', 'company_status', 'company_type',
+  'company_reg_date', 'last_ar_date', 'company_address_1', 'company_address_2',
+  'company_address_3', 'company_address_4', 'comp_dissolved_date', 'nard',
+  'last_accounts_date', 'company_status_date', 'nace_v2_code', 'eircode',
+  'company_name_eff_date', 'company_type_eff_date', 'princ_object_code'
+];
+for (const record of [...croSample, ...croNewToday]) {
+  for (const field of REQUIRED_FIELDS) {
+    expect(Object.prototype.hasOwnProperty.call(record, field)).toBe(true);
+  }
+}
+```
 
 ---
 
@@ -463,7 +483,7 @@ changes.filter(c => c.change_type === 'status_changed').length === 2  // ✅
 **AC-2.6: Idempotent ingest**
 Running ingest twice with the same source file must:
 - Not double-count records
-- Not create duplicate `daily_changes` entries
+- Not create duplicate `daily_changes` entries — enforced by `UNIQUE(change_date, company_num, change_type)` constraint; all inserts into `daily_changes` must use `INSERT OR IGNORE` so re-runs skip duplicates silently
 - Return same `total_records` count
 
 ---
@@ -491,7 +511,7 @@ File: `tests/diff.test.ts`
 
 **User-Agent for download:**
 ```
-User-Agent: IrishBizIntel/1.0 (open source project)
+User-Agent: IrishBizIntel/1.0
 ```
 
 **Date format:** CRO API dates are ISO timestamps with time: `"2026-04-14T00:00:00"`. Strip the time component to get `"2026-04-14"`. Empty strings in CSV should become `null` in DB.
@@ -750,7 +770,7 @@ File: `tests/diff.test.ts` (extend from b2)
 | GET | `/changes/today` | Today's changes |
 | GET | `/changes` | Changes by date (`?date=YYYY-MM-DD`) |
 | GET | `/insolvency` | Insolvency list |
-| POST | `/api/ingest` | Manual ingest trigger (local only) |
+| POST | `/ingest` | Manual ingest trigger (local only) |
 
 **Query parameters:**
 
@@ -770,7 +790,7 @@ File: `tests/diff.test.ts` (extend from b2)
 - `county` — county filter (optional)
 - `nace` — NACE filter (optional)
 
-> Analytics query parameters (`/api/analytics/industries`, `/api/analytics/counties`, `/api/analytics/trend`, `/api/geocode/:num`) are defined in b6.
+> Analytics query parameters (`/analytics/industries`, `/analytics/counties`, `/analytics/trend`, `/geocode/:num`) are defined in b6.
 
 ---
 
@@ -882,10 +902,10 @@ File: `tests/api.test.ts`
 **Files to Create:**
 - `src/geocode.ts` — Nominatim geocoding with rate limiting + DB caching
 - Updates to `src/server.ts` — add analytics routes:
-  - `GET /api/analytics/industries` — top industries by county
-  - `GET /api/analytics/counties` — company counts by county
-  - `GET /api/analytics/trend` — new companies trend (last 30 days)
-  - `GET /api/geocode/:num` — geocode a single company by number
+  - `GET /analytics/industries` — top industries by county
+  - `GET /analytics/counties` — company counts by county
+  - `GET /analytics/trend` — new companies trend (last 30 days)
+  - `GET /geocode/:num` — geocode a single company by number
 
 ---
 
@@ -894,9 +914,10 @@ File: `tests/api.test.ts`
 ```typescript
 export async function geocodeCompany(
   db: Database,
-  company: { eircode?: string; company_address_1?: string; county?: string }
-): Promise<{ lat: number; lng: number } | null>
-// Takes a partial company shape (not the full Company type)
+  companyNum: number,
+  address: { eircode?: string; company_address_1?: string; county?: string }
+): Promise<GeocodeResult | null>
+// companyNum is required to cache lat/lng/geocoded_at back to the companies row
 // Returns null on failure — NEVER throws
 // Respects 1 req/sec rate limit
 // Caches result in companies table (lat, lng, geocoded_at)
@@ -905,16 +926,16 @@ export async function geocodeCompany(
 **Nominatim request:**
 ```typescript
 // Prefer Eircode (most accurate):
-const query = company.eircode
-  ? company.eircode
-  : [company.company_address_1, company.county, "Ireland"]
+const query = address.eircode
+  ? address.eircode
+  : [address.company_address_1, address.county, "Ireland"]
       .filter(Boolean)
       .join(", ");
 
 const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1&countrycodes=ie`;
 
 const res = await fetch(url, {
-  headers: { "User-Agent": "IrishBizIntel/1.0 (open source)" }
+  headers: { "User-Agent": "IrishBizIntel/1.0" }
 });
 ```
 
@@ -955,6 +976,7 @@ SELECT county, COUNT(*) as total,
   SUM(CASE WHEN company_status = 'Dissolved' THEN 1 ELSE 0 END) as dissolved
 FROM companies
 WHERE county IS NOT NULL
+  AND (? IS NULL OR nace_v2_code = ?)
 GROUP BY county
 ORDER BY total DESC
 ```
@@ -974,8 +996,8 @@ ORDER BY reg_date ASC
 
 **AC-6.1: Industry analytics**
 ```bash
-curl "http://localhost:3003/analytics/industries?status=Normal&limit=10"
-# Expected: top 10 industries for active companies
+curl "http://localhost:3003/analytics/industries?status=Normal&county=Dublin&limit=10"
+# Expected: top 10 industries for active Dublin companies
 # NACE 7022 (Management consulting) should be in top 10 for Dublin
 # Response includes nace_description for each entry
 ```
@@ -991,9 +1013,9 @@ curl "http://localhost:3003/analytics/counties"
 ```typescript
 // First call — hits Nominatim
 const addr = { eircode: undefined, company_address_1: "30 HERBERT STREET", county: "Dublin" };
-const r1 = await geocodeCompany(db, addr);
+const r1 = await geocodeCompany(db, 123456, addr);
 // Second call — reads from DB (no network request)
-const r2 = await geocodeCompany(db, addr);
+const r2 = await geocodeCompany(db, 123456, addr);
 r1?.lat === r2?.lat  // ✅ same result
 ```
 
@@ -1001,7 +1023,7 @@ r1?.lat === r2?.lat  // ✅ same result
 ```typescript
 // Address that Nominatim won't find:
 const addr = { company_address_1: "REGISTERED AGENT SERVICES", county: undefined, eircode: undefined };
-const result = await geocodeCompany(db, addr);
+const result = await geocodeCompany(db, 999999, addr);
 result === null  // ✅ returns null, does NOT throw
 ```
 
@@ -1011,7 +1033,7 @@ result === null  // ✅ returns null, does NOT throw
 // Expected from real Nominatim response:
 // lat: 53.3358633, lng: -6.2453129
 // Tolerance: ±0.001 degrees
-const result = await geocodeCompany(db, {
+const result = await geocodeCompany(db, 123456, {
   company_address_1: "30 HERBERT STREET",
   county: "Dublin",
   eircode: undefined

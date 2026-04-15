@@ -84,7 +84,9 @@
 CREATE TABLE companies (
   company_num       INTEGER PRIMARY KEY,
   company_name      TEXT NOT NULL,
+  company_status_code INTEGER,      -- Raw numeric status code from CRO CSV
   company_status    TEXT,           -- "Normal", "Dissolved", "Liquidation", "Strike Off Listed", etc.
+  company_type_code INTEGER,        -- Raw numeric type code from CRO CSV
   company_type      TEXT,           -- "Private limited by shares", "DAC", "PLC", etc.
   company_reg_date  TEXT,           -- ISO date string "YYYY-MM-DD"
   last_ar_date      TEXT,           -- ISO date string or NULL
@@ -126,7 +128,9 @@ CREATE TABLE daily_changes (
   company_status TEXT,
   county         TEXT,
   nace_v2_code   INTEGER,
-  nace_description TEXT
+  nace_description TEXT,
+  company_reg_date TEXT,            -- ISO date "YYYY-MM-DD", carried from companies record
+  UNIQUE(change_date, company_num, change_type)
 );
 
 CREATE INDEX idx_daily_changes_date ON daily_changes(change_date);
@@ -275,7 +279,7 @@ GET /changes?date=2026-04-14&type=new_company
 ```
 GET /analytics/industries?county=Dublin&status=Normal&limit=20
 GET /analytics/counties?nace=7022
-GET /analytics/trends?period=30d
+GET /analytics/trend?period=30d
 ```
 
 **Response:**
@@ -327,7 +331,7 @@ GET https://nominatim.openstreetmap.org/search
   &format=json
   &limit=1
   &countrycodes=ie
-Headers: User-Agent: IrishBizIntel/1.0 (contact@example.com)
+Headers: User-Agent: IrishBizIntel/1.0
 ```
 
 **Logic:**
