@@ -262,7 +262,8 @@ Test (in `tests/ingest.test.ts` or a dedicated `tests/fixtures.test.ts`):
 import croSample from '../fixtures/cro-sample.json';
 import croNewToday from '../fixtures/cro-new-today.json';
 const REQUIRED_FIELDS: (keyof CRORecord)[] = [
-  'company_num', 'company_name', 'company_status', 'company_type',
+  'company_num', 'company_name', 'company_status_code', 'company_status',
+  'company_type_code', 'company_type',
   'company_reg_date', 'last_ar_date', 'company_address_1', 'company_address_2',
   'company_address_3', 'company_address_4', 'comp_dissolved_date', 'nard',
   'last_accounts_date', 'company_status_date', 'nace_v2_code', 'eircode',
@@ -298,16 +299,16 @@ File: `tests/nace.test.ts`
   "dependencies": {
     "hono": "^4.0.0",
     "better-sqlite3": "^9.0.0",
-    "@hono/node-server": "^1.0.0"
+    "@hono/node-server": "^1.0.0",
+    "csv-parse": "^5.0.0",
+    "unzipper": "^0.12.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
     "tsx": "^4.0.0",
     "@types/node": "^20.0.0",
     "@types/better-sqlite3": "^7.6.0",
-    "vitest": "^1.0.0",
-    "csv-parse": "^5.0.0",
-    "unzipper": "^0.10.0"
+    "vitest": "^1.0.0"
   }
 }
 ```
@@ -377,7 +378,8 @@ export async function runIngest(date?: string): Promise<IngestResult>
 **UPSERT SQL:**
 ```sql
 INSERT INTO companies (
-  company_num, company_name, company_status, company_type,
+  company_num, company_name, company_status_code, company_status,
+  company_type_code, company_type,
   company_reg_date, last_ar_date, company_address_1, company_address_2,
   company_address_3, company_address_4, comp_dissolved_date, nard,
   last_accounts_date, company_status_date, nace_v2_code, eircode,
