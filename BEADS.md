@@ -35,9 +35,9 @@ export interface CRORecord {
   _id?: number;
   company_num: number;
   company_name: string;
-  company_status_code?: number;
+  company_status_code: number;
   company_status: string;
-  company_type_code?: number;
+  company_type_code: number;
   company_type: string;
   company_reg_date: string | null;      // ISO timestamp from API e.g. "2026-04-14T00:00:00"
   last_ar_date: string | null;
