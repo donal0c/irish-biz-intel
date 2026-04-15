@@ -164,6 +164,8 @@ GET https://opendata.cro.ie/api/3/action/datastore_search_sql
     LIMIT 20
 ```
 
+> **⚠️ Note:** The query above uses PostgreSQL full-text syntax (`to_tsvector`, `plainto_tsquery`, `@@`). This runs on the **remote CKAN API**, NOT in local SQLite. Local SQLite search uses **FTS5** (`companies_fts MATCH ?`). Do not use PostgreSQL syntax in local queries.
+
 **Local API:**
 ```
 GET /search?q=consulting&status=Normal&county=Dublin&nace=7022&limit=20&offset=0

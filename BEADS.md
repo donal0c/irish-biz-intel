@@ -239,19 +239,20 @@ nace["9999"] === undefined  // unknown code returns undefined
 
 **AC-1.3: Type completeness**
 - `CRORecord` must include ALL 21 fields from the real CRO API response (see api-deep-dive.md §1a)
-- `Company` must extend `CRORecord` with 6 enriched fields
+- `Company` must extend `CRORecord` with 7 enriched fields
 
 **AC-1.4: Schema migrations**
 ```bash
 # Running migrate() twice must not error:
 node -e "const {migrate} = require('./dist/db'); migrate(); migrate(); console.log('OK')"
-# Expected: prints "OK" twice without error
+# Expected: prints "OK" once without error
 ```
 
 **AC-1.5: Fixtures valid**
 - `fixtures/cro-sample.json` must contain exactly 10 records
 - At least 1 record with `company_status: "Normal"`, 1 with `"Dissolved"`, 1 with `"Liquidation"`
 - `fixtures/cro-new-today.json` must contain exactly 5 records, all with `company_reg_date` containing `"2026-04-14"`
+  - Note: record 1 (company_num 679214, LINALA MANAGEMENT LIMITED) is the canonical test company — incorporated 2026-04-14, Portlaoise, NACE 7022 Management consulting
 - `fixtures/nace-codes.json` must have `"7022"` → `"Business and other management consultancy activities"`
 
 ---
@@ -259,7 +260,7 @@ node -e "const {migrate} = require('./dist/db'); migrate(); migrate(); console.l
 ### Test Requirements (b1)
 
 File: `tests/county.test.ts`
-- Test all 6 county extraction examples from AC-1.1
+- Test all 7 county extraction examples from AC-1.1
 - Test at least 3 additional edge cases: empty string, all-uppercase county, county with trailing whitespace
 
 File: `tests/nace.test.ts`
@@ -285,7 +286,8 @@ File: `tests/nace.test.ts`
     "@types/node": "^20.0.0",
     "@types/better-sqlite3": "^7.6.0",
     "vitest": "^1.0.0",
-    "csv-parse": "^5.0.0"
+    "csv-parse": "^5.0.0",
+    "unzipper": "^0.10.0"
   }
 }
 ```
@@ -322,8 +324,10 @@ company_num,company_name,company_status_code,company_status,company_type_code,co
 
 **Real sample rows:**
 ```csv
-279457,COLBERT SERVICES LIMITED,1158,Dissolved,1119,Private limited by shares,1998-01-29T00:00:00,,30 HERBERT STREET,DUBLIN 2,,DUBLIN, Ireland,2000-06-30T00:00:00,2002-07-29T00:00:00,,2000-06-30T00:00:00,,,1998-01-29T00:00:00,1998-01-29T00:00:00,74.84
+279457,COLBERT SERVICES LIMITED,1158,Dissolved,1119,Private limited by shares,1998-01-29T00:00:00,,30 HERBERT STREET,DUBLIN 2,,"DUBLIN, Ireland",2000-06-30T00:00:00,2002-07-29T00:00:00,,2000-06-30T00:00:00,,,1998-01-29T00:00:00,1998-01-29T00:00:00,74.84
 ```
+
+> **Note:** CRO CSV uses quoted fields for addresses containing commas (e.g. `"DUBLIN, Ireland"`).
 
 **Date parsing:**
 - CRO dates are in format `"1998-01-29T00:00:00"`
@@ -343,10 +347,10 @@ export async function runIngest(date?: string): Promise<IngestResult>
 
 **Steps:**
 1. Download `companies.csv.zip` using `fetch()` with User-Agent header
-2. Unzip to `data/snapshots/companies-{date}.csv` (use built-in `zlib` or `unzipper`)
+2. Unzip to `data/snapshots/companies-{date}.csv` (use `unzipper` package (listed in package.json dependencies))
 3. Parse CSV using `csv-parse` (streaming, not load-all-at-once)
 4. For each row: parse fields, normalise dates, derive `county` and `nace_description`
-5. UPSERT into `companies` table using `INSERT OR REPLACE`
+5. UPSERT into `companies` table using `INSERT ... ON CONFLICT(company_num) DO UPDATE SET ...`
 6. Track counts: total, upserted, new (not previously in DB)
 7. Return `IngestResult`
 
@@ -694,7 +698,7 @@ const consultingNew = getChangesByDateFiltered(db, {
   type: "new_company",
   nace: 7022
 });
-// If LINALA MANAGEMENT LIMITED was picked up today:
+// If LINALA MANAGEMENT LIMITED was incorporated on 2026-04-14 (the fixture date) and ingest ran:
 consultingNew.some(c => c.company_name === "LINALA MANAGEMENT LIMITED")  // ✅
 ```
 
@@ -746,9 +750,7 @@ File: `tests/diff.test.ts` (extend from b2)
 | GET | `/changes/today` | Today's changes |
 | GET | `/changes` | Changes by date (`?date=YYYY-MM-DD`) |
 | GET | `/insolvency` | Insolvency list |
-| GET | `/analytics/industries` | Top industries by county |
-| GET | `/analytics/counties` | Company counts by county |
-| GET | `/trigger-ingest` | Manual ingest trigger (POST only, local only) |
+| POST | `/api/ingest` | Manual ingest trigger (local only) |
 
 **Query parameters:**
 
@@ -768,10 +770,7 @@ File: `tests/diff.test.ts` (extend from b2)
 - `county` — county filter (optional)
 - `nace` — NACE filter (optional)
 
-`GET /analytics/industries`
-- `county` — filter to county (optional)
-- `status` — filter to status, default "Normal"
-- `limit` — default 20
+> Analytics query parameters (`/api/analytics/industries`, `/api/analytics/counties`, `/api/analytics/trend`, `/api/geocode/:num`) are defined in b6.
 
 ---
 
@@ -882,7 +881,11 @@ File: `tests/api.test.ts`
 
 **Files to Create:**
 - `src/geocode.ts` — Nominatim geocoding with rate limiting + DB caching
-- Updates to `src/server.ts` — analytics routes
+- Updates to `src/server.ts` — add analytics routes:
+  - `GET /api/analytics/industries` — top industries by county
+  - `GET /api/analytics/counties` — company counts by county
+  - `GET /api/analytics/trend` — new companies trend (last 30 days)
+  - `GET /api/geocode/:num` — geocode a single company by number
 
 ---
 
@@ -891,8 +894,9 @@ File: `tests/api.test.ts`
 ```typescript
 export async function geocodeCompany(
   db: Database,
-  company: Company
+  company: { eircode?: string; company_address_1?: string; county?: string }
 ): Promise<{ lat: number; lng: number } | null>
+// Takes a partial company shape (not the full Company type)
 // Returns null on failure — NEVER throws
 // Respects 1 req/sec rate limit
 // Caches result in companies table (lat, lng, geocoded_at)
@@ -936,7 +940,7 @@ Geocodes up to 100 companies that have `lat IS NULL AND geocoded_at IS NULL`. Ra
 ```sql
 SELECT nace_v2_code, nace_description, COUNT(*) as count
 FROM companies
-WHERE company_status = 'Normal'
+WHERE company_status = COALESCE(?, 'Normal')
   AND (? IS NULL OR county = ?)
   AND nace_v2_code IS NOT NULL
 GROUP BY nace_v2_code
@@ -970,8 +974,8 @@ ORDER BY reg_date ASC
 
 **AC-6.1: Industry analytics**
 ```bash
-curl "http://localhost:3003/analytics/industries?status=Normal&limit=5"
-# Expected: top 5 industries for active companies
+curl "http://localhost:3003/analytics/industries?status=Normal&limit=10"
+# Expected: top 10 industries for active companies
 # NACE 7022 (Management consulting) should be in top 10 for Dublin
 # Response includes nace_description for each entry
 ```
@@ -986,17 +990,18 @@ curl "http://localhost:3003/analytics/counties"
 **AC-6.3: Geocoding caches results**
 ```typescript
 // First call — hits Nominatim
-const r1 = await geocodeCompany(db, company);
+const addr = { eircode: undefined, company_address_1: "30 HERBERT STREET", county: "Dublin" };
+const r1 = await geocodeCompany(db, addr);
 // Second call — reads from DB (no network request)
-const r2 = await geocodeCompany(db, company);
+const r2 = await geocodeCompany(db, addr);
 r1?.lat === r2?.lat  // ✅ same result
 ```
 
 **AC-6.4: Geocoding handles failure gracefully**
 ```typescript
 // Address that Nominatim won't find:
-const company = { company_address_1: "REGISTERED AGENT SERVICES", county: null, eircode: null };
-const result = await geocodeCompany(db, company);
+const addr = { company_address_1: "REGISTERED AGENT SERVICES", county: undefined, eircode: undefined };
+const result = await geocodeCompany(db, addr);
 result === null  // ✅ returns null, does NOT throw
 ```
 
@@ -1008,9 +1013,8 @@ result === null  // ✅ returns null, does NOT throw
 // Tolerance: ±0.001 degrees
 const result = await geocodeCompany(db, {
   company_address_1: "30 HERBERT STREET",
-  company_address_2: "DUBLIN 2",
   county: "Dublin",
-  eircode: null
+  eircode: undefined
 });
 Math.abs(result.lat - 53.3358633) < 0.001  // ✅
 Math.abs(result.lng - -6.2453129) < 0.001  // ✅
@@ -1045,7 +1049,7 @@ Before handing to Codex for build:
 - [ ] All SQL queries reference the correct table/column names from the schema
 - [ ] Rate limit (1 req/sec) documented for Nominatim in b6
 - [ ] `first_seen_date` preserved on upsert (never overwritten) in b2
-- [ ] County extraction logic handles all 6 CRO address formats documented in PLAN.md
+- [ ] County extraction logic handles all 7 CRO address formats documented in PLAN.md
 
 ---
 
