@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IrishBizIntel</title>
+    <style>
+      :root {
+        --bg: #0f1117;
+        --bg-soft: #151927;
+        --panel: rgba(26, 29, 39, 0.8);
+        --panel-strong: rgba(20, 24, 34, 0.94);
+        --line: rgba(148, 163, 184, 0.16);
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --accent: #3b82f6;
+        --accent-soft: rgba(59, 130, 246, 0.16);
+        --ok: #22c55e;
+        --warn: #f97316;
+        --danger: #ef4444;
+        --quiet: #6b7280;
+        --gold: #eab308;
+        --shadow: 0 24px 80px rgba(2, 6, 23, 0.45);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        color-scheme: dark;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        background:
+          radial-gradient(circle at top left, rgba(59, 130, 246, 0.18), transparent 28%),
+          radial-gradient(circle at top right, rgba(14, 165, 233, 0.16), transparent 22%),
+          linear-gradient(180deg, #0b0d13 0%, #0f1117 35%, #111522 100%);
+        color: var(--text);
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        background-size: 52px 52px;
+        mask-image: radial-gradient(circle at center, black 40%, transparent 90%);
+        opacity: 0.25;
+      }
+
+      .app-shell {
+        position: relative;
+        width: min(1440px, calc(100vw - 32px));
+        margin: 0 auto;
+        padding: 24px 0 48px;
+      }
+
+      .topbar {
+        display: grid;
+        grid-template-columns: 1.2fr 0.8fr;
+        gap: 18px;
+        align-items: stretch;
+        min-height: calc(100svh - 72px);
+        animation: rise 700ms ease-out both;
+      }
+
+      .masthead,
+      .signal-rail,
+      .workspace,
+      .analytics {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        backdrop-filter: blur(18px);
+        box-shadow: var(--shadow);
+      }
+
+      .masthead {
+        position: relative;
+        overflow: hidden;
+        padding: 28px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border-radius: 28px;
+      }
+
+      .masthead::after {
+        content: "";
+        position: absolute;
+        inset: auto -10% -40% 35%;
+        height: 340px;
+        background: radial-gradient(circle, rgba(59, 130, 246, 0.32), transparent 60%);
+        pointer-events: none;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        gap: 10px;
+        align-items: center;
+        padding: 8px 12px;
+        width: fit-content;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.58);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        font-size: 11px;
+      }
+
+      h1 {
+        margin: 20px 0 12px;
+        max-width: 12ch;
+        font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+        font-size: clamp(3rem, 6vw, 5.9rem);
+        line-height: 0.94;
+        letter-spacing: -0.04em;
+      }
+
+      .lede {
+        max-width: 46ch;
+        margin: 0;
+        font-size: 1.05rem;
+        line-height: 1.65;
+        color: rgba(226, 232, 240, 0.82);
+      }
+
+      .masthead-footer {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 28px;
+      }
+
+      .metric {
+        padding: 16px 18px;
+        border-radius: 18px;
+        background: rgba(9, 13, 21, 0.56);
+        border: 1px solid rgba(148, 163, 184, 0.1);
+      }
+
+      .metric-label {
+        display: block;
+        color: var(--muted);
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+      }
+
+      .metric-value {
+        display: block;
+        margin-top: 10px;
+        font-size: clamp(1.5rem, 3vw, 2.2rem);
+        font-weight: 700;
+      }
+
+      .signal-rail {
+        border-radius: 24px;
+        padding: 22px;
+        display: grid;
+        grid-template-rows: auto auto 1fr;
+        gap: 16px;
+        animation: rise 900ms ease-out both;
+      }
+
+      .section-title {
+        margin: 0;
+        font-size: 0.92rem;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        color: var(--muted);
+      }
+
+      .signal-list,
+      .signal-feed,
+      .result-list,
+      .analytics-list,
+      .detail-grid {
+        display: grid;
+        gap: 12px;
+      }
+
+      .signal-card,
+      .change-item,
+      .result-card,
+      .analytics-card {
+        border-radius: 20px;
+        border: 1px solid rgba(148, 163, 184, 0.12);
+        background: rgba(9, 13, 21, 0.62);
+      }
+
+      .signal-card {
+        padding: 16px;
+      }
+
+      .signal-card strong {
+        display: block;
+        font-size: 1.6rem;
+        margin-top: 8px;
+      }
+
+      .workspace {
+        margin-top: 18px;
+        border-radius: 30px;
+        padding: 22px;
+        animation: rise 1050ms ease-out both;
+      }
+
+      .workspace-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) minmax(320px, 0.7fr);
+        gap: 18px;
+      }
+
+      .search-panel {
+        padding: 6px 4px 8px;
+      }
+
+      .search-form {
+        display: grid;
+        grid-template-columns: 1.6fr repeat(3, minmax(0, 0.5fr)) auto;
+        gap: 12px;
+        align-items: end;
+      }
+
+      .field {
+        display: grid;
+        gap: 8px;
+      }
+
+      .field label {
+        color: var(--muted);
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+      }
+
+      input,
+      select,
+      button {
+        font: inherit;
+      }
+
+      input,
+      select {
+        width: 100%;
+        border-radius: 16px;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        background: rgba(15, 23, 42, 0.78);
+        color: var(--text);
+        padding: 14px 16px;
+        outline: none;
+        transition: border-color 180ms ease, transform 180ms ease, background 180ms ease;
+      }
+
+      input:focus,
+      select:focus {
+        border-color: rgba(59, 130, 246, 0.72);
+        background: rgba(15, 23, 42, 0.92);
+        transform: translateY(-1px);
+      }
+
+      .search-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+      }
+
+      .button {
+        border: 0;
+        border-radius: 16px;
+        padding: 14px 18px;
+        color: white;
+        background: linear-gradient(135deg, #2563eb, #3b82f6);
+        cursor: pointer;
+        transition: transform 160ms ease, filter 160ms ease;
+      }
+
+      .button.secondary {
+        background: rgba(30, 41, 59, 0.8);
+        color: var(--text);
+      }
+
+      .button:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.05);
+      }
+
+      .results-header,
+      .analytics-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 26px 0 14px;
+      }
+
+      .results-subtitle,
+      .analytics-subtitle {
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      .result-card {
+        position: relative;
+        overflow: hidden;
+        padding: 18px;
+        cursor: pointer;
+        transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+      }
+
+      .result-card::before {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 3px;
+        background: linear-gradient(180deg, transparent, rgba(59, 130, 246, 0.7), transparent);
+        opacity: 0;
+        transition: opacity 180ms ease;
+      }
+
+      .result-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(59, 130, 246, 0.35);
+        background: rgba(10, 16, 28, 0.88);
+      }
+
+      .result-card:hover::before {
+        opacity: 1;
+      }
+
+      .result-top,
+      .change-top {
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        align-items: flex-start;
+      }
+
+      .result-name {
+        margin: 0;
+        font-size: 1.1rem;
+      }
+
+      .meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      .status-badge,
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 11px;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        line-height: 1;
+        border: 1px solid transparent;
+      }
+
+      .status-normal {
+        background: rgba(34, 197, 94, 0.15);
+        color: #8df0ae;
+        border-color: rgba(34, 197, 94, 0.25);
+      }
+
+      .status-dissolved {
+        background: rgba(107, 114, 128, 0.18);
+        color: #d1d5db;
+        border-color: rgba(107, 114, 128, 0.25);
+      }
+
+      .status-liquidation {
+        background: rgba(239, 68, 68, 0.14);
+        color: #fda4af;
+        border-color: rgba(239, 68, 68, 0.24);
+      }
+
+      .status-strike-off-listed {
+        background: rgba(249, 115, 22, 0.15);
+        color: #fdba74;
+        border-color: rgba(249, 115, 22, 0.24);
+      }
+
+      .status-examinership {
+        background: rgba(234, 179, 8, 0.14);
+        color: #fde68a;
+        border-color: rgba(234, 179, 8, 0.25);
+      }
+
+      .sidebar {
+        padding: 8px 6px 8px 12px;
+        border-left: 1px solid rgba(148, 163, 184, 0.12);
+      }
+
+      .change-item {
+        padding: 16px;
+      }
+
+      .change-item small,
+      .analytics-card small,
+      .empty-state {
+        color: var(--muted);
+      }
+
+      .analytics {
+        margin-top: 18px;
+        border-radius: 28px;
+        padding: 22px;
+        animation: rise 1200ms ease-out both;
+      }
+
+      .analytics-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .analytics-card {
+        padding: 18px;
+      }
+
+      .bar-row {
+        display: grid;
+        gap: 8px;
+      }
+
+      .bar-track {
+        height: 7px;
+        border-radius: 999px;
+        background: rgba(30, 41, 59, 0.95);
+        overflow: hidden;
+      }
+
+      .bar-fill {
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, rgba(59, 130, 246, 0.35), rgba(59, 130, 246, 1));
+      }
+
+      .modal-shell {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(2, 6, 23, 0.76);
+        backdrop-filter: blur(16px);
+        z-index: 20;
+      }
+
+      .modal-shell.open {
+        display: flex;
+      }
+
+      .modal {
+        width: min(920px, 100%);
+        max-height: min(88vh, 860px);
+        overflow: auto;
+        border-radius: 28px;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        background: var(--panel-strong);
+        box-shadow: var(--shadow);
+        padding: 22px;
+        animation: modalIn 220ms ease-out both;
+      }
+
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        align-items: flex-start;
+      }
+
+      .modal-header h2 {
+        margin: 8px 0 0;
+        font-size: clamp(1.8rem, 4vw, 2.8rem);
+        line-height: 1;
+        font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+      }
+
+      .detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-top: 20px;
+      }
+
+      .detail-card {
+        padding: 16px;
+        border-radius: 18px;
+        border: 1px solid rgba(148, 163, 184, 0.12);
+        background: rgba(15, 23, 42, 0.62);
+      }
+
+      .detail-card strong {
+        display: block;
+        color: var(--muted);
+        font-size: 0.76rem;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        margin-bottom: 8px;
+      }
+
+      .map-link {
+        color: #93c5fd;
+        text-decoration: none;
+      }
+
+      .empty-state {
+        padding: 28px 18px;
+        border-radius: 20px;
+        border: 1px dashed rgba(148, 163, 184, 0.18);
+        background: rgba(15, 23, 42, 0.35);
+      }
+
+      .loading {
+        opacity: 0.62;
+      }
+
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(26px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes modalIn {
+        from {
+          opacity: 0;
+          transform: translateY(18px) scale(0.985);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      @media (max-width: 1100px) {
+        .topbar,
+        .workspace-grid,
+        .analytics-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .topbar {
+          min-height: auto;
+        }
+
+        .search-form {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .sidebar {
+          border-left: 0;
+          border-top: 1px solid rgba(148, 163, 184, 0.12);
+          padding: 20px 0 0;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .app-shell {
+          width: min(100vw - 20px, 100%);
+          padding-top: 10px;
+        }
+
+        .masthead,
+        .signal-rail,
+        .workspace,
+        .analytics,
+        .modal {
+          border-radius: 22px;
+        }
+
+        .masthead-footer,
+        .search-form,
+        .detail-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .search-actions {
+          justify-content: stretch;
+        }
+
+        .search-actions .button {
+          flex: 1;
+        }
+
+        .results-header,
+        .analytics-header,
+        .modal-header {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <section class="topbar">
+        <article class="masthead">
+          <div>
+            <span class="eyebrow">IrishBizIntel <span id="dbCount">Loading register</span></span>
+            <h1>Ireland's company register, surfaced like signal.</h1>
+            <p class="lede">
+              Search 800k+ CRO records, watch new incorporations, inspect insolvency patterns, and move from raw register data
+              to an informed view in one place.
+            </p>
+          </div>
+
+          <div class="masthead-footer">
+            <div class="metric">
+              <span class="metric-label">Daily changes</span>
+              <span class="metric-value" id="metricChanges">0</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Active companies</span>
+              <span class="metric-value" id="metricActive">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">Top county</span>
+              <span class="metric-value" id="metricCounty">-</span>
+            </div>
+          </div>
+        </article>
+
+        <aside class="signal-rail">
+          <div>
+            <p class="section-title">Today's changes</p>
+            <div class="signal-list" id="signalCards"></div>
+          </div>
+          <div>
+            <p class="section-title">Freshest activity</p>
+          </div>
+          <div class="signal-feed" id="changeFeed"></div>
+        </aside>
+      </section>
+
+      <section class="workspace">
+        <div class="workspace-grid">
+          <div class="search-panel">
+            <form id="searchForm" class="search-form">
+              <div class="field">
+                <label for="query">Company search</label>
+                <input id="query" name="q" type="search" placeholder="LINALA, consulting, O'Brien, Dublin 2..." />
+              </div>
+
+              <div class="field">
+                <label for="status">Status</label>
+                <select id="status" name="status">
+                  <option value="">All statuses</option>
+                  <option>Normal</option>
+                  <option>Dissolved</option>
+                  <option>Liquidation</option>
+                  <option>Strike Off Listed</option>
+                  <option>Examinership</option>
+                  <option>Ceased</option>
+                  <option>Ceased IRL</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="county">County</label>
+                <input id="county" name="county" placeholder="Dublin" />
+              </div>
+
+              <div class="field">
+                <label for="nace">NACE code</label>
+                <input id="nace" name="nace" inputmode="numeric" placeholder="7022" />
+              </div>
+
+              <div class="search-actions">
+                <button class="button secondary" type="button" id="resetSearch">Reset</button>
+                <button class="button" type="submit">Search</button>
+              </div>
+            </form>
+
+            <div class="results-header">
+              <div>
+                <p class="section-title">Results</p>
+                <div class="results-subtitle" id="resultsMeta">Loading companies...</div>
+              </div>
+              <span class="chip" id="resultsChip">Live CRO register</span>
+            </div>
+
+            <div class="result-list" id="results"></div>
+          </div>
+
+          <aside class="sidebar">
+            <div class="analytics-header">
+              <div>
+                <p class="section-title">Insolvency watch</p>
+                <div class="analytics-subtitle">Current distressed statuses across the register.</div>
+              </div>
+            </div>
+            <div class="analytics-list" id="insolvencyList"></div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="analytics">
+        <div class="analytics-header">
+          <div>
+            <p class="section-title">Register analytics</p>
+            <div class="analytics-subtitle">A quick read on industry concentration, county weight, and new company momentum.</div>
+          </div>
+        </div>
+        <div class="analytics-grid">
+          <div class="analytics-card">
+            <h3>Top industries</h3>
+            <div class="analytics-list" id="industryList"></div>
+          </div>
+          <div class="analytics-card">
+            <h3>County concentration</h3>
+            <div class="analytics-list" id="countyList"></div>
+          </div>
+          <div class="analytics-card">
+            <h3>30-day new company trend</h3>
+            <div class="analytics-list" id="trendList"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="modal-shell" id="modalShell" aria-hidden="true">
+      <div class="modal">
+        <div class="modal-header">
+          <div>
+            <p class="section-title">Company profile</p>
+            <h2 id="modalTitle">Loading...</h2>
+          </div>
+          <button class="button secondary" type="button" id="closeModal">Close</button>
+        </div>
+        <div class="detail-grid" id="modalDetails"></div>
+      </div>
+    </div>
+
+    <script>
+      const state = {
+        lastSearch: { limit: 12, offset: 0 },
+        selectedCompany: null,
+      };
+
+      const $ = (selector) => document.querySelector(selector);
+
+      const dbCount = $("#dbCount");
+      const metricChanges = $("#metricChanges");
+      const metricActive = $("#metricActive");
+      const metricCounty = $("#metricCounty");
+      const signalCards = $("#signalCards");
+      const changeFeed = $("#changeFeed");
+      const resultsMeta = $("#resultsMeta");
+      const resultsChip = $("#resultsChip");
+      const results = $("#results");
+      const insolvencyList = $("#insolvencyList");
+      const industryList = $("#industryList");
+      const countyList = $("#countyList");
+      const trendList = $("#trendList");
+      const modalShell = $("#modalShell");
+      const modalTitle = $("#modalTitle");
+      const modalDetails = $("#modalDetails");
+
+      function formatNumber(value) {
+        return new Intl.NumberFormat("en-IE").format(value ?? 0);
+      }
+
+      function statusClass(status) {
+        return `status-${(status || "unknown").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+      }
+
+      function safe(value, fallback = "Not available") {
+        return value === null || value === undefined || value === "" ? fallback : value;
+      }
+
+      async function fetchJson(url, options) {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+          const body = await response.text();
+          throw new Error(body || `Request failed: ${response.status}`);
+        }
+        return response.json();
+      }
+
+      function renderSignalCards(summary) {
+        const cards = [
+          { label: "New companies", value: summary.new_companies, tone: "var(--accent)" },
+          { label: "Status changes", value: summary.status_changed, tone: "var(--warn)" },
+          { label: "Dissolutions", value: summary.dissolved, tone: "var(--danger)" },
+        ];
+
+        signalCards.innerHTML = cards
+          .map(
+            (card) => `
+              <article class="signal-card">
+                <small>${card.label}</small>
+                <strong style="color:${card.tone}">${formatNumber(card.value)}</strong>
+              </article>
+            `,
+          )
+          .join("");
+
+        metricChanges.textContent = formatNumber(cards.reduce((sum, card) => sum + (card.value || 0), 0));
+      }
+
+      function renderChangeFeed(changes) {
+        if (!changes.length) {
+          changeFeed.innerHTML = `<div class="empty-state">No daily changes recorded yet. Run ingest and today's CRO delta will appear here.</div>`;
+          return;
+        }
+
+        changeFeed.innerHTML = changes
+          .slice(0, 6)
+          .map(
+            (change) => `
+              <article class="change-item">
+                <div class="change-top">
+                  <strong>${change.company_name}</strong>
+                  <span class="chip">${change.change_type.replaceAll("_", " ")}</span>
+                </div>
+                <div class="meta-row">
+                  <span>${safe(change.county, "Unknown county")}</span>
+                  <span>${safe(change.nace_description, "Unknown industry")}</span>
+                </div>
+              </article>
+            `,
+          )
+          .join("");
+      }
+
+      function renderResults(payload) {
+        resultsMeta.textContent = `${formatNumber(payload.total)} companies matched`;
+        resultsChip.textContent = payload.total === 1 ? "1 result" : `${formatNumber(payload.total)} results`;
+
+        if (!payload.results.length) {
+          results.innerHTML = `<div class="empty-state">No companies matched those filters. Try broadening the county or removing the NACE filter.</div>`;
+          return;
+        }
+
+        results.innerHTML = payload.results
+          .map(
+            (company) => `
+              <article class="result-card" data-company-num="${company.company_num}">
+                <div class="result-top">
+                  <div>
+                    <h3 class="result-name">${company.company_name}</h3>
+                    <div class="meta-row">
+                      <span>${safe(company.company_type)}</span>
+                      <span>${safe(company.company_reg_date, "Unknown incorporation date")}</span>
+                    </div>
+                  </div>
+                  <span class="status-badge ${statusClass(company.company_status)}">${company.company_status}</span>
+                </div>
+                <div class="meta-row">
+                  <span>${safe(company.county, "Unknown county")}</span>
+                  <span>${safe(company.nace_description, "Unknown industry")}</span>
+                  <span>#${company.company_num}</span>
+                </div>
+              </article>
+            `,
+          )
+          .join("");
+      }
+
+      function renderInsolvency(payload) {
+        const entries = Object.entries(payload.breakdown || {});
+        if (!entries.length) {
+          insolvencyList.innerHTML = `<div class="empty-state">No insolvency data yet.</div>`;
+          return;
+        }
+
+        insolvencyList.innerHTML = entries
+          .sort((a, b) => b[1] - a[1])
+          .map(
+            ([status, count]) => `
+              <div class="analytics-card">
+                <div class="change-top">
+                  <strong>${status}</strong>
+                  <span class="chip">${formatNumber(count)}</span>
+                </div>
+              </div>
+            `,
+          )
+          .join("");
+      }
+
+      function renderBarList(target, rows, options) {
+        if (!rows.length) {
+          target.innerHTML = `<div class="empty-state">No data available yet.</div>`;
+          return;
+        }
+
+        const max = Math.max(...rows.map((row) => row.value), 1);
+        target.innerHTML = rows
+          .map((row) => {
+            const pct = Math.max(6, (row.value / max) * 100);
+            return `
+              <div class="bar-row">
+                <div class="change-top">
+                  <strong>${row.label}</strong>
+                  <small>${options.format(row.value)}</small>
+                </div>
+                ${row.meta ? `<small>${row.meta}</small>` : ""}
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      async function loadSummary() {
+        const [health, changes, counties] = await Promise.all([
+          fetchJson("/health"),
+          fetchJson("/changes/today"),
+          fetchJson("/analytics/counties"),
+        ]);
+
+        dbCount.textContent = `${formatNumber(health.db_size)} records`;
+        renderSignalCards(changes.summary);
+        renderChangeFeed(changes.changes);
+
+        const activeTotal = counties.reduce((sum, county) => sum + county.active, 0);
+        metricActive.textContent = formatNumber(activeTotal);
+        metricCounty.textContent = counties[0]?.county || "-";
+      }
+
+      async function loadSearch(search = state.lastSearch) {
+        state.lastSearch = search;
+        results.classList.add("loading");
+        const params = new URLSearchParams();
+        Object.entries(search).forEach(([key, value]) => {
+          if (value !== undefined && value !== null && value !== "") {
+            params.set(key, String(value));
+          }
+        });
+
+        try {
+          const payload = await fetchJson(`/search?${params.toString()}`);
+          renderResults(payload);
+        } finally {
+          results.classList.remove("loading");
+        }
+      }
+
+      async function loadAnalytics() {
+        const [industries, counties, trend, insolvency] = await Promise.all([
+          fetchJson("/analytics/industries?status=Normal&limit=6"),
+          fetchJson("/analytics/counties"),
+          fetchJson("/analytics/trend?days=30"),
+          fetchJson("/insolvency?limit=20"),
+        ]);
+
+        renderBarList(
+          industryList,
+          industries.map((row) => ({
+            label: row.nace_description || `NACE ${row.nace_v2_code}`,
+            value: row.count,
+            meta: `NACE ${row.nace_v2_code}`,
+          })),
+          { format: formatNumber },
+        );
+
+        renderBarList(
+          countyList,
+          counties.slice(0, 6).map((row) => ({
+            label: row.county,
+            value: row.total,
+            meta: `${formatNumber(row.active)} active / ${formatNumber(row.dissolved)} dissolved`,
+          })),
+          { format: formatNumber },
+        );
+
+        renderBarList(
+          trendList,
+          trend.slice(-8).map((row) => ({
+            label: row.reg_date,
+            value: row.count,
+            meta: "new incorporations",
+          })),
+          { format: formatNumber },
+        );
+
+        renderInsolvency(insolvency);
+      }
+
+      async function openCompanyModal(companyNum) {
+        const company = await fetchJson(`/company/${companyNum}`);
+        state.selectedCompany = company;
+        modalTitle.textContent = company.company_name;
+
+        const addressLine = [company.company_address_1, company.company_address_2, company.company_address_3, company.company_address_4]
+          .filter(Boolean)
+          .join(", ");
+
+        const details = [
+          ["Status", `<span class="status-badge ${statusClass(company.company_status)}">${company.company_status}</span>`],
+          ["Company number", company.company_num],
+          ["Type", safe(company.company_type)],
+          ["County", safe(company.county)],
+          ["Incorporated", safe(company.company_reg_date)],
+          ["Status date", safe(company.company_status_date)],
+          ["NACE", company.nace_v2_code ? `${company.nace_v2_code} · ${safe(company.nace_description)}` : safe(company.nace_description)],
+          ["Address", safe(addressLine)],
+          ["Last annual return", safe(company.last_ar_date)],
+          ["Next annual return", safe(company.nard)],
+          ["Last accounts date", safe(company.last_accounts_date)],
+          [
+            "Map",
+            company.lat && company.lng
+              ? `<a class="map-link" href="https://www.openstreetmap.org/?mlat=${company.lat}&mlon=${company.lng}#map=16/${company.lat}/${company.lng}" target="_blank" rel="noreferrer">Open map</a>`
+              : `<button class="button secondary" type="button" id="geocodeCompany">Geocode now</button>`,
+          ],
+        ];
+
+        modalDetails.innerHTML = details
+          .map(
+            ([label, value]) => `
+              <div class="detail-card">
+                <strong>${label}</strong>
+                <div>${value}</div>
+              </div>
+            `,
+          )
+          .join("");
+
+        modalShell.classList.add("open");
+        modalShell.setAttribute("aria-hidden", "false");
+
+        const geocodeButton = $("#geocodeCompany");
+        if (geocodeButton) {
+          geocodeButton.addEventListener("click", async () => {
+            geocodeButton.disabled = true;
+            geocodeButton.textContent = "Geocoding...";
+            try {
+              await fetchJson(`/geocode/${company.company_num}`);
+              await openCompanyModal(company.company_num);
+            } catch (error) {
+              geocodeButton.textContent = "Unavailable";
+            }
+          });
+        }
+      }
+
+      function closeModal() {
+        modalShell.classList.remove("open");
+        modalShell.setAttribute("aria-hidden", "true");
+      }
+
+      $("#closeModal").addEventListener("click", closeModal);
+      modalShell.addEventListener("click", (event) => {
+        if (event.target === modalShell) {
+          closeModal();
+        }
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          closeModal();
+        }
+      });
+
+      results.addEventListener("click", (event) => {
+        const card = event.target.closest(".result-card");
+        if (card) {
+          openCompanyModal(card.dataset.companyNum);
+        }
+      });
+
+      $("#searchForm").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const formData = new FormData(event.currentTarget);
+        loadSearch({
+          q: formData.get("q"),
+          status: formData.get("status"),
+          county: formData.get("county"),
+          nace: formData.get("nace"),
+          limit: 12,
+          offset: 0,
+        });
+      });
+
+      $("#resetSearch").addEventListener("click", () => {
+        $("#searchForm").reset();
+        loadSearch({ limit: 12, offset: 0 });
+      });
+
+      async function boot() {
+        await Promise.all([loadSummary(), loadSearch({ limit: 12, offset: 0 }), loadAnalytics()]);
+      }
+
+      boot().catch((error) => {
+        console.error(error);
+        resultsMeta.textContent = "Unable to load the register right now.";
+        results.innerHTML = `<div class="empty-state">The UI could not load its initial data. Check that ingest has run and the API is reachable.</div>`;
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/companies.db
+data/companies.db-*
+data/latest-diff.json
+data/snapshots/*.csv
+coverage/
+output/
+test-results/
+playwright-report/
