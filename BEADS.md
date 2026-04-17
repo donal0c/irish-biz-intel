@@ -1089,3 +1089,83 @@ Before handing to Codex for build:
 8. **FTS5 content table sync** — after bulk upsert, the FTS5 virtual table may need a manual `INSERT INTO companies_fts(companies_fts) VALUES('rebuild')` trigger.
 9. **Nominatim 1 req/sec** — enforce with sleep/queue, never burst.
 10. **`company_num` from CSV may be numeric or string** — parse to integer explicitly.
+
+---
+
+## b7: UI Redesign — Make It Stunning
+
+**Objective:** Completely redesign `public/index.html` to create a premium, screenshot-worthy company intelligence interface. The current UI is functional but needs to feel like a real product.
+
+**Dependencies:** b6 complete (all features working)
+
+**Model recommendation:** Use Claude Opus 4.7 or equivalent frontier model — this is a creative design task, not a logic task.
+
+**Files to Modify:**
+- `public/index.html` — complete rewrite of the single-page app
+
+**DO NOT modify:** `src/server.ts`, `src/search.ts`, `src/analytics.ts`, or any backend code.
+
+---
+
+### Design Brief
+
+**Vibe:** Crunchbase meets Bloomberg. Professional company intelligence tool. Dark, dense, data-rich.
+
+**Required elements:**
+1. **Search bar** — Large, prominent: "Search 812k Irish companies..." with instant results
+2. **Company cards** — Each card shows: company name (bold), status badge (green=Normal, red=Dissolved, amber=Liquidation), registration date, county, industry (NACE description), company number
+3. **Company detail view** — When clicking a company: full profile with all fields, timeline of key dates (incorporated, last AR, dissolution), address, industry
+4. **Today's changes panel** — Sidebar or section showing: new companies today, status changes, dissolutions. With counts and expandable lists.
+5. **Filter bar** — Status dropdown, county dropdown, industry dropdown, date range picker
+6. **Analytics dashboard** — Top industries chart (horizontal bars), county breakdown, new companies trend (last 30 days sparkline)
+7. **Insolvency tracker** — Dedicated view: companies in liquidation, strike-off, examinership with status badges
+8. **Stats header** — "812,124 companies · 325,674 active · Last updated: today"
+
+**Design rules:**
+- No external CSS frameworks
+- No external JS libraries (no Chart.js — use CSS for charts/bars)
+- All CSS and JS embedded in the single HTML file
+- Mobile-first responsive design
+- Color palette: dark background (#0b1120), cards (#151f32), accent blue (#3b82f6), success green (#22c55e), danger red (#ef4444), warning amber (#f59e0b), text (#e2e8f0)
+
+### API Endpoints (DO NOT CHANGE)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/search?q=...&status=...&county=...` | Company search |
+| GET | `/company/:num` | Company profile |
+| GET | `/changes/today` | Today's changes |
+| GET | `/insolvency` | Insolvency list |
+| GET | `/analytics/industries?county=Dublin&limit=10` | Top industries |
+| GET | `/analytics/counties` | County breakdown |
+| GET | `/analytics/trend` | New companies trend (30 days) |
+| GET | `/health` | Status + counts |
+
+### Acceptance Criteria
+
+- `GET /` returns the redesigned HTML page
+- Search returns results and renders company cards
+- Clicking a company shows the detail view
+- Today's changes panel shows real data
+- Filter dropdowns work (status, county)
+- Analytics bars render from real data
+- All status badges show correct colors
+- Page is responsive (375px mobile to 1440px desktop)
+- No console errors
+- No external network requests
+
+### Validation Steps
+
+```bash
+# Start server (must have data ingested first)
+npm start
+
+# Open browser
+open http://localhost:3003
+
+# Search: "consulting" → should see company cards
+# Click a company → should see detail view
+# Check "Today's Changes" → should show real data
+# Check analytics → should show industry bars
+# Resize to mobile → verify responsive layout
+```
