@@ -159,3 +159,25 @@ Include:
 - NEVER stop before pushing - that leaves work stranded locally
 - NEVER say "ready to push when you are" - YOU must push
 - If push fails, resolve and retry until it succeeds
+
+## Bead Workflow (MANDATORY)
+
+When you start working on a bead:
+```bash
+bd update <bead-id> --status in_progress
+```
+
+When you FINISH a bead (all acceptance criteria met, tests passing):
+```bash
+bd close <bead-id>
+bd sync
+git add -A && git commit -m "close: <bead-id> — <bead title>"
+```
+
+**You MUST close the bead before moving to the next one.** Work is not complete until `bd close` has run.
+
+To see available work:
+```bash
+bd list          # shows open beads
+bd show <id>     # shows bead detail
+```
