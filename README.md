@@ -1,6 +1,8 @@
 # IrishBizIntel
 
-Ireland's company intelligence tool. Search and monitor 812,000+ companies from the CRO open data register.
+**What changed on Ireland’s company register overnight?**
+
+IrishBizIntel compares daily snapshots of the Companies Registration Office register. Search by company, county or industry, then look for new incorporations, status changes and dissolutions. The April 2026 snapshot contained 812,124 companies.
 
 ## What It Does
 
@@ -26,7 +28,7 @@ All data comes from the [CRO Open Data Portal](https://opendata.cro.ie) — a fr
 ## Installation
 
 ```bash
-git clone <repo>
+git clone https://github.com/donal0c/irish-biz-intel.git
 cd irish-biz-intel
 npm install
 ```
@@ -61,7 +63,7 @@ Add to crontab for daily updates:
 ```bash
 crontab -e
 # Add:
-0 8 * * * /path/to/irish-biz-intel/scripts/daily-ingest.sh
+0 8 * * * /bin/bash /path/to/irish-biz-intel/scripts/daily-ingest.sh
 ```
 
 ## API Endpoints
